@@ -275,7 +275,7 @@
           <div class="ring" id="ring"><div class="hole"><div class="pct" id="ring-pct">—<small>de l'effectif</small></div></div></div>
           <div>
             <div class="big-num" id="p-uniques">—</div>
-            <div class="big-sub"><b id="p-eff">53</b> collaborateurs · objectif <b>53/53</b></div>
+            <div class="big-sub"><b id="p-eff">50</b> collaborateurs · objectif <b>50/50</b></div>
             <div class="big-sub" style="margin-top:6px">🎮 <b id="p-parties">—</b> parties jouées au total</div>
             <div class="big-sub" style="margin-top:4px" id="p-rejoue">—</div>
           </div>
@@ -356,8 +356,8 @@
    ========================================================= */
 var SUPABASE_URL = "https://uavbrfskwncgtassretr.supabase.co";
 var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVhdmJyZnNrd25jZ3Rhc3NyZXRyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MDI2ODksImV4cCI6MjA5NzI3ODY4OX0.-MzzVQiWHLkryuXRiRSabW00oHpk9_tjribCzr-MPWA";
-var EFFECTIF_TOTAL = 53;
-var DATE_LIMITE = new Date("2026-07-06T23:59:59Z");        // qualifs
+var EFFECTIF_TOTAL = 50; // 53 collaborateurs − 3 membres CHST hors compétition (Saïbo, Astou, Diouly)
+var DATE_LIMITE = new Date("2026-07-05T23:59:59Z");        // qualifs : dim. 5 juillet 2026, 23h59
 var DATE_LIMITE_FINALE = new Date("2026-07-13T23:59:59Z"); // finale
 var DATE_DEBUT = new Date("2026-06-24T15:00:00Z");         // remise à zéro / relance (base de la timeline)
 
@@ -371,6 +371,9 @@ function $(id){ return document.getElementById(id); }
    OUTILS (mêmes règles que le quiz)
    ========================================================= */
 function normaliser(s){ return (s||"").toLowerCase().trim().replace(/\s+/g," ").normalize("NFD").replace(/[̀-ͯ]/g,""); }
+// Membres du comité CHST — hors compétition : exclus de toutes les stats du tableau de bord.
+var EXCLUS_CHST = ["saibo danfakha", "astou ly", "diouly dione"];
+function estExclu(r){ return EXCLUS_CHST.indexOf(r.nom_normalise || normaliser(r.nom)) !== -1; }
 function dureeOuInfini(r){ return r.duree_ms == null ? Infinity : r.duree_ms; }
 function estMeilleur(r,c){
   if(!c) return true;
@@ -435,6 +438,7 @@ function majCompteRebours(){
 function seuil(sc){ return sc>=11 ? "or" : sc>=8 ? "argent" : sc>=5 ? "bronze" : "apprenti"; }
 
 function rendre(rows){
+  rows = rows.filter(function(r){ return !estExclu(r); });
   var qualif = rows.filter(function(r){ return r.phase === "qualif"; });
   var finale = rows.filter(function(r){ return r.phase === "finale"; });
   var uniques = meilleurParPersonne(qualif);      // 1 ligne / personne, triée

@@ -370,7 +370,7 @@
     <div id="compte-rebours" class="compte-rebours cachee"></div>
 
     <div id="compteur-participation" class="compteur-part cachee">
-      <div class="cp-texte"><b id="cp-nb">0</b> / 53 collègues ont déjà joué</div>
+      <div class="cp-texte"><b id="cp-nb">0</b> / 50 collègues ont déjà joué</div>
       <div class="cp-barre"><i id="cp-remplissage"></i></div>
     </div>
 
@@ -499,7 +499,7 @@
    ============================================================ */
 var SUPABASE_URL = "https://uavbrfskwncgtassretr.supabase.co";
 var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVhdmJyZnNrd25jZ3Rhc3NyZXRyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MDI2ODksImV4cCI6MjA5NzI3ODY4OX0.-MzzVQiWHLkryuXRiRSabW00oHpk9_tjribCzr-MPWA";
-var EFFECTIF_TOTAL = 53;
+var EFFECTIF_TOTAL = 50; // 53 collaborateurs − 3 membres CHST hors compétition (Saïbo, Astou, Diouly)
 
 var db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -758,9 +758,13 @@ function estMeilleur(r, c) {
   if (dureeOuInfini(r) !== dureeOuInfini(c)) return dureeOuInfini(r) < dureeOuInfini(c);
   return new Date(r.created_at) < new Date(c.created_at);
 }
+// Membres du comité CHST — hors compétition : exclus des classements, des champions et du compteur.
+var EXCLUS_CHST = ["saibo danfakha", "astou ly", "diouly dione"];
+function estExclu(r) { return EXCLUS_CHST.indexOf(r.nom_normalise || normaliser(r.nom || "")) !== -1; }
 function meilleurParPersonne(rows) {
   var best = {};
   (rows || []).forEach(function (r) {
+    if (estExclu(r)) return;
     var k = r.nom_normalise || normaliser(r.nom || "");
     if (estMeilleur(r, best[k])) best[k] = r;
   });
@@ -934,6 +938,7 @@ async function chargerChampions() {
   if (res.error) throw res.error;
   var champ = {};
   (res.data || []).forEach(function (r) {
+    if (estExclu(r)) return;
     var d = r.departement, c = champ[d];
     if (!c || r.score > c.score
         || (r.score === c.score && (r.duree_ms == null ? Infinity : r.duree_ms) < (c.duree_ms == null ? Infinity : c.duree_ms))
@@ -1196,17 +1201,18 @@ async function ouvrirAdmin() {
   }
 }
 function rendreAdmin(rows) {
-  var qualif = rows.filter(function (r) { return r.phase === "qualif"; });
+  var qualif = rows.filter(function (r) { return r.phase === "qualif" && !estExclu(r); });
   var finale = rows.filter(function (r) { return r.phase === "finale"; });
+  var uniques = meilleurParPersonne(qualif); // 1 ligne / personne (les essais multiples ne comptent qu'une fois)
   var parDept = { FRAIS: 0, CAISSE: 0, PGC: 0 };
-  qualif.forEach(function (r) { if (parDept[r.departement] !== undefined) parDept[r.departement]++; });
-  var pct = Math.round(qualif.length / EFFECTIF_TOTAL * 100);
+  uniques.forEach(function (r) { if (parDept[r.departement] !== undefined) parDept[r.departement]++; });
+  var pct = Math.round(uniques.length / EFFECTIF_TOTAL * 100);
 
   var champ = {};
-  qualif.forEach(function (r) { var d = r.departement; if (!champ[d] || r.score > champ[d].score) champ[d] = r; });
+  uniques.forEach(function (r) { var d = r.departement; if (!champ[d] || r.score > champ[d].score) champ[d] = r; });
 
   var html = '<div class="stats">' +
-    '<div class="stat"><div class="v">' + qualif.length + "/" + EFFECTIF_TOTAL + '</div><div class="k">Participation</div></div>' +
+    '<div class="stat"><div class="v">' + uniques.length + "/" + EFFECTIF_TOTAL + '</div><div class="k">Participation</div></div>' +
     '<div class="stat"><div class="v">' + pct + '%</div><div class="k">Taux</div></div>' +
     '<div class="stat"><div class="v">' + parDept.FRAIS + '</div><div class="k">Frais</div></div>' +
     '<div class="stat"><div class="v">' + (parDept.CAISSE) + " · " + (parDept.PGC) + '</div><div class="k">Caisse · PGC</div></div>' +
@@ -1265,7 +1271,7 @@ function lancerConfettis() {
 /* ============================================================
    COMPTE À REBOURS (clôture du tournoi)
    ============================================================ */
-var DATE_LIMITE = new Date("2026-07-06T23:59:59Z");          // qualifs : dim. 6 juillet 2026, 23h59 (heure Sénégal/UTC)
+var DATE_LIMITE = new Date("2026-07-05T23:59:59Z");          // qualifs : dim. 5 juillet 2026, 23h59 (heure Sénégal/UTC)
 var DATE_LIMITE_FINALE = new Date("2026-07-13T23:59:59Z");   // finale : dim. 13 juillet 2026, 23h59 (+1 semaine)
 function quizTermine(phase) {
   var d = phase === "finale" ? DATE_LIMITE_FINALE : DATE_LIMITE;
@@ -1308,10 +1314,10 @@ async function majCompteurParticipation() {
     var res = await db.from("participations").select("nom_normalise").eq("phase", "qualif");
     if (res.error) return;
     var noms = {};
-    (res.data || []).forEach(function (r) { noms[r.nom_normalise] = 1; });
+    (res.data || []).forEach(function (r) { if (EXCLUS_CHST.indexOf(r.nom_normalise) === -1) noms[r.nom_normalise] = 1; });
     var n = Object.keys(noms).length;
     $("cp-nb").textContent = n;
-    $("cp-remplissage").style.width = Math.min(100, Math.round(n / 53 * 100)) + "%";
+    $("cp-remplissage").style.width = Math.min(100, Math.round(n / EFFECTIF_TOTAL * 100)) + "%";
     $("compteur-participation").classList.remove("cachee");
   } catch (e) {}
 }
