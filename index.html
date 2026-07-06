@@ -413,7 +413,7 @@
     <div class="filet"></div>
     <p class="intro">
       Réservée aux <strong>3 champions de département</strong>. 10 questions transversales, plus difficiles.
-      Le meilleur score remporte le titre de <strong>Grande Sentinelle Auchan Kaolack</strong>.
+      <strong>3 parties maximum</strong> : ici c'est le savoir qui prime, pas la répétition. Ton meilleur essai remporte le titre de <strong>Grande Sentinelle Auchan Kaolack</strong>.
     </p>
     <label class="titre-champ" for="champ-nom-finale">Ton nom (tel que joué en qualifs)</label>
     <input id="champ-nom-finale" class="champ-nom" type="text" maxlength="40" placeholder="Prénom et nom" autocomplete="name">
@@ -908,14 +908,24 @@ async function commencerFinale() {
     for (var d in champions) {
       if (champions[d] && champions[d].nom_normalise === n) { estChampion = true; nomExact = champions[d].nom; break; }
     }
-    // Accès aussi pour les membres du comité CHST (hors compétition) : ils peuvent
-    // découvrir la finale ; leurs scores sont automatiquement exclus des classements.
-    if (!estChampion && EXCLUS_CHST.indexOf(n) !== -1) { estChampion = true; nomExact = saisie; }
-    if (!estChampion) {
+    // Les membres du comité CHST (hors compétition) peuvent découvrir la finale ;
+    // leurs scores sont automatiquement exclus des classements et non limités.
+    var estMembreCHST = EXCLUS_CHST.indexOf(n) !== -1;
+    if (!estChampion && !estMembreCHST) {
       messageFinale('<strong>Accès réservé aux champions.</strong> Seuls les meilleurs de chaque département (FRAIS, CAISSE, PGC) peuvent jouer la finale. Vérifie l\'orthographe de ton nom.', true);
       $("btn-commencer-finale").disabled = false;
       $("btn-commencer-finale").textContent = "Vérifier et commencer ▶";
       return;
+    }
+    // Finale limitée à 3 parties par champion (récompenser le savoir, pas la répétition).
+    if (estChampion) {
+      var dejaJoue = await db.from("participations").select("id").eq("phase", "finale").eq("nom_normalise", n);
+      if (!dejaJoue.error && (dejaJoue.data || []).length >= 3) {
+        messageFinale('<strong>Tu as utilisé tes 3 parties.</strong> La finale est limitée à 3 essais par champion — c\'est ton meilleur score qui compte. Consulte le classement de la finale ci-dessous. 🏆', true);
+        $("btn-commencer-finale").disabled = false;
+        $("btn-commencer-finale").textContent = "Vérifier et commencer ▶";
+        return;
+      }
     }
     // Essais illimités en finale aussi : le meilleur essai compte.
     nomJoueur = nomExact;
