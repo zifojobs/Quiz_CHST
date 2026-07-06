@@ -908,6 +908,9 @@ async function commencerFinale() {
     for (var d in champions) {
       if (champions[d] && champions[d].nom_normalise === n) { estChampion = true; nomExact = champions[d].nom; break; }
     }
+    // Accès aussi pour les membres du comité CHST (hors compétition) : ils peuvent
+    // découvrir la finale ; leurs scores sont automatiquement exclus des classements.
+    if (!estChampion && EXCLUS_CHST.indexOf(n) !== -1) { estChampion = true; nomExact = saisie; }
     if (!estChampion) {
       messageFinale('<strong>Accès réservé aux champions.</strong> Seuls les meilleurs de chaque département (FRAIS, CAISSE, PGC) peuvent jouer la finale. Vérifie l\'orthographe de ton nom.', true);
       $("btn-commencer-finale").disabled = false;
