@@ -418,8 +418,8 @@
     <h1>La manche des <span class="accent">Champions</span></h1>
     <div class="filet"></div>
     <p class="intro">
-      Réservée aux <strong>3 champions de département</strong>. 10 questions transversales, plus difficiles.
-      <strong>3 parties maximum</strong> : ici c'est le savoir qui prime, pas la répétition. Ton meilleur essai remporte le titre de <strong>Grande Sentinelle Auchan Kaolack</strong>.
+      <strong>Ouverte à tous</strong> — viens tester tes connaissances ! 10 questions transversales, plus difficiles que les qualifs.
+      Seuls les <strong>3 champions de département</strong> (FRAIS, CAISSE, PGC) concourent pour le titre de <strong>Grande Sentinelle Auchan Kaolack</strong> ; les autres jouent pour le plaisir et le défi. 🛡️
     </p>
     <p class="note-suspense">
       🔒 <strong>Suspense total.</strong> Les scores de la finale restent <strong>secrets</strong> : personne ne verra son résultat en jouant. La <strong>Grande Sentinelle</strong> sera révélée <strong>dimanche 13 juillet au soir</strong> lors d'une cérémonie. 🏆
@@ -427,7 +427,7 @@
     <label class="titre-champ" for="champ-nom-finale">Ton nom (tel que joué en qualifs)</label>
     <input id="champ-nom-finale" class="champ-nom" type="text" maxlength="40" placeholder="Prénom et nom" autocomplete="name">
     <div id="msg-finale"></div>
-    <button class="btn btn-or" id="btn-commencer-finale">Vérifier et commencer ▶</button>
+    <button class="btn btn-or" id="btn-commencer-finale">Commencer la finale ▶</button>
   </div>
 
   <!-- ====== QUESTION ====== -->
@@ -916,22 +916,16 @@ async function commencerFinale() {
     for (var d in champions) {
       if (champions[d] && champions[d].nom_normalise === n) { estChampion = true; nomExact = champions[d].nom; break; }
     }
-    // Les membres du comité CHST (hors compétition) peuvent découvrir la finale ;
-    // leurs scores sont automatiquement exclus des classements et non limités.
-    var estMembreCHST = EXCLUS_CHST.indexOf(n) !== -1;
-    if (!estChampion && !estMembreCHST) {
-      messageFinale('<strong>Accès réservé aux champions.</strong> Seuls les meilleurs de chaque département (FRAIS, CAISSE, PGC) peuvent jouer la finale. Vérifie l\'orthographe de ton nom.', true);
-      $("btn-commencer-finale").disabled = false;
-      $("btn-commencer-finale").textContent = "Vérifier et commencer ▶";
-      return;
-    }
-    // Finale limitée à 3 parties par champion (récompenser le savoir, pas la répétition).
+    // Finale OUVERTE À TOUS : chacun peut tester ses connaissances.
+    // Seuls les 3 champions de département concourent pour le titre ; les autres
+    // jouent pour le plaisir et sont hors classement officiel (voir ?admin).
+    // Limite de 3 parties réservée aux champions (intégrité de la compétition).
     if (estChampion) {
       var dejaJoue = await db.from("participations").select("id").eq("phase", "finale").eq("nom_normalise", n);
       if (!dejaJoue.error && (dejaJoue.data || []).length >= 3) {
         messageFinale('<strong>Tu as utilisé tes 3 parties.</strong> La finale est limitée à 3 essais par champion — c\'est ton meilleur score qui compte. Consulte le classement de la finale ci-dessous. 🏆', true);
         $("btn-commencer-finale").disabled = false;
-        $("btn-commencer-finale").textContent = "Vérifier et commencer ▶";
+        $("btn-commencer-finale").textContent = "Commencer la finale ▶";
         return;
       }
     }
@@ -948,7 +942,7 @@ async function commencerFinale() {
     messageFinale("Connexion impossible. Réessaie dans un instant.", true);
   }
   $("btn-commencer-finale").disabled = false;
-  $("btn-commencer-finale").textContent = "Vérifier et commencer ▶";
+  $("btn-commencer-finale").textContent = "Commencer la finale ▶";
 }
 function messageFinale(html, important) {
   $("msg-finale").innerHTML = html ? '<div class="' + (important ? "alerte" : "feedback mauvais") + '">' + html + "</div>" : "";
@@ -1256,10 +1250,23 @@ function rendreAdmin(rows) {
   html += "</div>";
 
   if (finale.length) {
-    finale.sort(function (a, b) { return (b.score - a.score) || ((a.duree_ms == null ? Infinity : a.duree_ms) - (b.duree_ms == null ? Infinity : b.duree_ms)); });
-    html += '<div class="bloc-champions"><h3>🏅 Finale</h3>';
-    finale.forEach(function (r, i) { html += '<div class="cl"><span>' + (i + 1) + ". " + echapper(r.nom) + '</span><span>' + r.score + "/" + r.total + "</span></div>"; });
+    // Seuls les 3 champions de département concourent pour le titre.
+    var nomsFin = {};
+    ["FRAIS", "CAISSE", "PGC"].forEach(function (d) { if (champ[d]) nomsFin[normaliser(champ[d].nom)] = true; });
+    var triFin = function (a, b) { return (b.score - a.score) || ((a.duree_ms == null ? Infinity : a.duree_ms) - (b.duree_ms == null ? Infinity : b.duree_ms)) || (a.created_at < b.created_at ? -1 : 1); };
+    var finOff = meilleurParPersonne(finale.filter(function (r) { return nomsFin[normaliser(r.nom)]; })).sort(triFin);
+    var finAutres = meilleurParPersonne(finale.filter(function (r) { return !nomsFin[normaliser(r.nom)]; })).sort(triFin);
+
+    html += '<div class="bloc-champions"><h3>🏅 Finale — classement OFFICIEL (finalistes)</h3>';
+    if (finOff.length) finOff.forEach(function (r, i) { html += '<div class="cl"><span>' + (i + 1) + ". " + echapper(r.nom) + '</span><span>' + r.score + "/" + r.total + " · " + fmtTemps(r.duree_ms) + "</span></div>"; });
+    else html += '<div class="cl"><span>Aucun finaliste n\'a encore joué</span><span>—</span></div>';
     html += "</div>";
+
+    if (finAutres.length) {
+      html += '<div class="bloc-champions"><h3>👥 Finale — autres joueurs (hors titre)</h3>';
+      finAutres.forEach(function (r) { html += '<div class="cl"><span>' + echapper(r.nom) + '</span><span>' + r.score + "/" + r.total + "</span></div>"; });
+      html += "</div>";
+    }
   }
 
   html += '<table class="admin"><tr><th>Nom</th><th>Dépt</th><th>Score</th><th>Temps</th><th>Date</th></tr>';
