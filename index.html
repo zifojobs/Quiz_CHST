@@ -415,11 +415,13 @@
       Réservée aux <strong>3 champions de département</strong>. 10 questions transversales, plus difficiles.
       <strong>3 parties maximum</strong> : ici c'est le savoir qui prime, pas la répétition. Ton meilleur essai remporte le titre de <strong>Grande Sentinelle Auchan Kaolack</strong>.
     </p>
+    <p class="intro" style="background:#1a1712;color:#f4c430;border-radius:12px;padding:14px 16px;font-weight:600">
+      🔒 <strong>Suspense total.</strong> Les scores de la finale restent <strong>secrets</strong> : personne ne verra son résultat en jouant. La <strong>Grande Sentinelle</strong> sera révélée <strong>dimanche 13 juillet au soir</strong> lors d'une cérémonie. 🏆
+    </p>
     <label class="titre-champ" for="champ-nom-finale">Ton nom (tel que joué en qualifs)</label>
     <input id="champ-nom-finale" class="champ-nom" type="text" maxlength="40" placeholder="Prénom et nom" autocomplete="name">
     <div id="msg-finale"></div>
     <button class="btn btn-or" id="btn-commencer-finale">Vérifier et commencer ▶</button>
-    <button class="btn btn-fantome" id="btn-finale-classement">📊 Classement de la finale</button>
   </div>
 
   <!-- ====== QUESTION ====== -->
@@ -441,7 +443,7 @@
   <!-- ====== RÉSULTAT ====== -->
   <div id="ecran-final" class="carte cachee">
     <p class="surtitre" id="surtitre-final">Résultat</p>
-    <div class="anneau-zone">
+    <div class="anneau-zone" id="anneau-zone">
       <div class="anneau">
         <svg width="150" height="150">
           <circle cx="75" cy="75" r="64" fill="none" stroke="#efe7d9" stroke-width="11"></circle>
@@ -1061,11 +1063,15 @@ async function terminer() {
   setTimeout(function () { jauge.style.transition = "stroke-dashoffset 1s ease"; jauge.setAttribute("stroke-dashoffset", (circ * (1 - score / total)).toFixed(1)); }, 120);
 
   if (phaseEnCours === "finale") {
-    $("surtitre-final").textContent = "🏆 Résultat de la finale";
-    $("badge-final").textContent = score >= 8 ? "🏆" : (score >= 5 ? "🥈" : "💪");
-    $("titre-badge").textContent = "Manche finale terminée";
-    $("message-final").textContent = "Bravo champion ! Ton score est enregistré. Le titre se joue au sommet du classement.";
+    // SCORE CACHÉ : suspense jusqu'à la révélation de dimanche soir.
+    $("surtitre-final").textContent = "🏆 Finale enregistrée";
+    $("anneau-zone").style.display = "none";   // masque l'anneau ET le score
+    $("titre-badge").textContent = "🔒 Score scellé";
+    $("temps-final").style.display = "none";
+    $("message-final").innerHTML = "Bravo champion ! Ta partie est <strong>enregistrée et scellée</strong>. 🤫<br>Personne ne connaît encore les résultats. La <strong>Grande Sentinelle Auchan Kaolack</strong> sera révélée <strong>dimanche 13 juillet au soir</strong> lors d'une cérémonie. Tu peux rejouer (3 essais max) — ton meilleur essai comptera.";
   } else {
+    $("anneau-zone").style.display = "";
+    $("temps-final").style.display = "";
     var badge = BADGES[BADGES.length - 1];
     for (var i = 0; i < BADGES.length; i++) if (score >= BADGES[i].min) { badge = BADGES[i]; break; }
     $("surtitre-final").textContent = "Résultat";
@@ -1080,7 +1086,13 @@ async function terminer() {
   $("temps-final").innerHTML = "⏱️ Temps : <b>" + fmtTemps(dureeMs) + "</b> <span class='aide-temps'>(départage à score égal : le plus rapide gagne)</span>";
   $("zone-rang").innerHTML = "";
 
-  if (score >= (phaseEnCours === "finale" ? 8 : 8)) lancerConfettis();
+  // En finale, on cache tout ce qui trahit le score : pas de confettis,
+  // pas de partage de score, pas d'accès au classement (suspense jusqu'à dimanche).
+  var estFinale = phaseEnCours === "finale";
+  $("btn-partager").style.display = estFinale ? "none" : "";
+  $("btn-voir-classement-2").style.display = estFinale ? "none" : "";
+  $("note-bas-final") && ($("note-bas-final").style.display = estFinale ? "none" : "");
+  if (!estFinale && score >= 8) lancerConfettis();
 
   // enregistrement
   try {
@@ -1355,7 +1367,6 @@ $("btn-voir-classement").addEventListener("click", function () { $("surtitre-cla
 $("btn-voir-classement-2").addEventListener("click", function () { $("surtitre-classement").textContent = "Classement en direct"; ouvrirClassement(deptChoisi === "FINALE" ? "FRAIS" : deptChoisi); });
 $("btn-retour-accueil").addEventListener("click", function () { montrer(phaseEnCours === "finale" ? "ecran-accueil-finale" : "ecran-accueil"); });
 $("btn-commencer-finale").addEventListener("click", commencerFinale);
-$("btn-finale-classement").addEventListener("click", ouvrirClassementFinale);
 $("btn-partager").addEventListener("click", partagerScore);
 $("btn-export-csv").addEventListener("click", exporterCSV);
 $("btn-rafraichir-admin").addEventListener("click", ouvrirAdmin);
